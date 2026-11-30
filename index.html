@@ -237,7 +237,7 @@
     <p class="subtitle">La prima web radio 100% AI • Musica continua</p>
 
     <div class="dj-pill">
-      <span>🎧 Auto-DJ Mixer: Crossfade Attivo (Zero Pause)</span>
+      <span>🎧 Auto-DJ Mixer: Crossfade 3s (Zero Pause)</span>
     </div>
 
     <div class="now-playing">
@@ -262,8 +262,8 @@
   </div>
 
   <!-- Dual Audio Decks per Mixer / Crossfade senza interruzioni -->
-  <audio id="deckA" preload="auto"></audio>
-  <audio id="deckB" preload="auto"></audio>
+  <audio id="deckA" preload="auto" playsinline></audio>
+  <audio id="deckB" preload="auto" playsinline></audio>
 
   <script>
     // Playlist di fallback incorporata (funziona sia offline/locale sia online)
@@ -292,8 +292,9 @@
     let songQueue = [];
     let jingleIndex = 0;
     let songsPlayed = 0;
+    let playlistReady = false;
 
-    // --- MOTORE DUAL-DECK MIXER ---
+    // --- MOTORE DUAL-DECK MIXER (GAPLESS + PRELOAD + EQUAL-POWER) ---
     const deckA = document.getElementById('deckA');
     const deckB = document.getElementById('deckB');
     let activeDeck = deckA;
@@ -301,8 +302,63 @@
 
     let isPlaying = false;
     let isFading = false;
-    const CROSSFADE_TIME = 4.0; // 4 secondi di dissolvenza incrociata stile DJ mixer
+    let isPreparingTransition = false;
+    let fadeIntervalId = null;
+    let fadeEndTimeoutId = null;
+
+    const SONG_CROSSFADE_TIME = 3.0;   // 3.0s dissolvenza incrociata DJ tra brani
+    const JINGLE_CROSSFADE_TIME = 1.2; // 1.2s sovrapposizione pulita sui jingle (7-8s)
+
     let currentTrackItem = null;
+    let nextTrackItem = null;
+
+    // --- WEB AUDIO API: un GainNode per ogni deck (funziona anche in background e su iOS) ---
+    let audioCtx = null, gainA = null, gainB = null;
+    function getGainNode(deck) {
+      return audioCtx ? (deck === deckA ? gainA : gainB) : null;
+    }
+    function ensureAudioGraph() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return;
+      }
+      // Su file:// il browser renderebbe muto l'audio instradato: in locale si usa audio.volume
+      if (!location.protocol.startsWith('http')) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        gainA = audioCtx.createGain();
+        gainB = audioCtx.createGain();
+        audioCtx.createMediaElementSource(deckA).connect(gainA).connect(audioCtx.destination);
+        audioCtx.createMediaElementSource(deckB).connect(gainB).connect(audioCtx.destination);
+      } catch (e) {
+        console.warn("Web Audio non disponibile, uso audio.volume:", e);
+        audioCtx = null;
+      }
+    }
+    function setLevel(deck, v) {
+      v = Math.max(0, Math.min(1, v));
+      const g = getGainNode(deck);
+      if (g) {
+        g.gain.cancelScheduledValues(audioCtx.currentTime);
+        g.gain.setValueAtTime(v, audioCtx.currentTime);
+        deck.volume = 1;
+      } else {
+        deck.volume = v;
+      }
+    }
+    function buildEqualPowerCurves(steps = 64) {
+      const fadeOut = new Float32Array(steps);
+      const fadeIn = new Float32Array(steps);
+      for (let i = 0; i < steps; i++) {
+        const p = i / (steps - 1);
+        fadeOut[i] = Math.cos(p * Math.PI * 0.5);
+        fadeIn[i] = Math.sin(p * Math.PI * 0.5);
+      }
+      return { fadeOut, fadeIn };
+    }
+    const EQUAL_POWER = buildEqualPowerCurves(64);
 
     const playBtn = document.getElementById('playBtn');
     const trackTitle = document.getElementById('trackTitle');
@@ -311,12 +367,17 @@
     const mainCard = document.getElementById('mainCard');
 
     function shuffle(arr) {
-      return [...arr].sort(() => Math.random() - 0.5);
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
     }
 
     async function init() {
       try {
-        const res = await fetch('playlist.json');
+        const res = await fetch('playlist.json', { cache: 'no-cache' });
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.songs) && data.songs.length > 0) {
@@ -330,6 +391,7 @@
         console.warn("Utilizzo playlist locale:", e);
       }
       songQueue = shuffle(songs);
+      playlistReady = true;
     }
 
     function pickNext() {
@@ -352,6 +414,27 @@
       return encodeURI(clean);
     }
 
+    // Precarica in anticipo la traccia successiva sullo standbyDeck per avvio a 0ms
+    function preloadNextTrack() {
+      if (isFading || isPreparingTransition) return;
+      if (!nextTrackItem) {
+        nextTrackItem = pickNext();
+      }
+      const targetSrc = formatSrc(nextTrackItem.file);
+      if (!standbyDeck.src || !standbyDeck.src.endsWith(targetSrc)) {
+        standbyDeck.src = targetSrc;
+        standbyDeck.preload = 'auto';
+        standbyDeck.load();
+      }
+    }
+
+    function getDesiredFadeDuration(fromItem, toItem) {
+      if ((fromItem && fromItem.isJingle) || (toItem && toItem.isJingle)) {
+        return JINGLE_CROSSFADE_TIME;
+      }
+      return SONG_CROSSFADE_TIME;
+    }
+
     function updateTrackUI(item) {
       currentTrackItem = item;
       labelText.textContent = item.isJingle ? "Station ID • AIre Radio" : "In onda ora";
@@ -367,68 +450,167 @@
       }
     }
 
-    // Esegue il crossfade da outgoingDeck a incomingDeck in modo continuo
+    function clearFadeTimers() {
+      if (fadeIntervalId) { clearInterval(fadeIntervalId); fadeIntervalId = null; }
+      if (fadeEndTimeoutId) { clearTimeout(fadeEndTimeoutId); fadeEndTimeoutId = null; }
+    }
+
+    // Attende che il deck sia pronto a riprodurre (max timeoutMs) prima di sfumare via il brano in onda
+    function waitUntilReady(deck, timeoutMs = 2500) {
+      return new Promise(resolve => {
+        if (deck.readyState >= 3) { resolve(true); return; }
+        let settled = false;
+        const done = (ok) => {
+          if (settled) return;
+          settled = true;
+          deck.removeEventListener('canplay', onReady);
+          deck.removeEventListener('canplaythrough', onReady);
+          deck.removeEventListener('error', onErr);
+          clearTimeout(timer);
+          resolve(ok);
+        };
+        const onReady = () => done(true);
+        const onErr = () => done(false);
+        const timer = setTimeout(() => done(deck.readyState >= 2), timeoutMs);
+        deck.addEventListener('canplay', onReady, { once: true });
+        deck.addEventListener('canplaythrough', onReady, { once: true });
+        deck.addEventListener('error', onErr, { once: true });
+      });
+    }
+
+    // Avvia la transizione verso il brano già precaricato (o ne prepara uno al volo)
+    async function transitionToNext(forcedDuration) {
+      if (isFading || isPreparingTransition || !isPlaying) return;
+      isPreparingTransition = true;
+
+      try {
+        if (!nextTrackItem) {
+          nextTrackItem = pickNext();
+        }
+        const incomingItem = nextTrackItem;
+        const targetSrc = formatSrc(incomingItem.file);
+        if (!standbyDeck.src || !standbyDeck.src.endsWith(targetSrc)) {
+          standbyDeck.src = targetSrc;
+          standbyDeck.load();
+        }
+
+        // Assicura che il brano in arrivo sia bufferizzato prima di abbassare quello in onda
+        const ready = await waitUntilReady(standbyDeck, 2500);
+        if (!isPlaying) {
+          isPreparingTransition = false;
+          return;
+        }
+        if (!ready) {
+          // File non raggiungibile: passa subito a un'altra traccia
+          nextTrackItem = pickNext();
+          isPreparingTransition = false;
+          transitionToNext(1.2);
+          return;
+        }
+
+        const baseFade = forcedDuration || getDesiredFadeDuration(currentTrackItem, incomingItem);
+        const timeLeft = (activeDeck.duration && !isNaN(activeDeck.duration))
+          ? Math.max(0, activeDeck.duration - activeDeck.currentTime)
+          : baseFade;
+        const fadeSeconds = Math.max(0.4, Math.min(baseFade, timeLeft > 0.4 ? timeLeft : baseFade));
+
+        nextTrackItem = null;
+        updateTrackUI(incomingItem);
+        isPreparingTransition = false;
+        executeCrossfade(fadeSeconds, () => {
+          progressBar.style.width = "0%";
+          preloadNextTrack();
+        });
+      } catch (e) {
+        console.warn("Errore transizione:", e);
+        isPreparingTransition = false;
+      }
+    }
+
+    // Esegue il crossfade equal-power da outgoingDeck a incomingDeck (resiliente anche in background)
     function executeCrossfade(durationSeconds, onComplete) {
       if (isFading) return;
       isFading = true;
+      clearFadeTimers();
 
       const outgoing = activeDeck;
       const incoming = standbyDeck;
-      const startTime = performance.now();
-      const durationMs = durationSeconds * 1000;
+      const durationMs = Math.max(200, durationSeconds * 1000);
 
-      incoming.volume = 0;
-      const playPromise = incoming.play();
-      if (playPromise) {
-        playPromise.catch(err => {
-          console.warn("Incoming deck play error:", err);
-          isFading = false;
-          outgoing.volume = 1;
-        });
-      }
+      ensureAudioGraph();
+      setLevel(incoming, 0);
+      incoming.currentTime = 0;
 
-      function stepFade(now) {
-        const elapsed = now - startTime;
-        const progress = Math.min(1, elapsed / durationMs);
+      const finishCrossfade = () => {
+        clearFadeTimers();
+        outgoing.pause();
+        outgoing.currentTime = 0;
+        setLevel(outgoing, 1);
+        setLevel(incoming, 1);
 
-        // Curva Equal-Power DJ Crossfade per non perdere volume a metà transizione
-        const outVol = Math.cos(progress * 0.5 * Math.PI);
-        const inVol = Math.sin(progress * 0.5 * Math.PI);
+        const temp = activeDeck;
+        activeDeck = standbyDeck;
+        standbyDeck = temp;
 
-        outgoing.volume = Math.max(0, Math.min(1, outVol));
-        incoming.volume = Math.max(0, Math.min(1, inVol));
+        isFading = false;
+        if (onComplete) onComplete();
+      };
 
-        if (progress < 1) {
-          requestAnimationFrame(stepFade);
+      const startRamp = () => {
+        const gOut = getGainNode(outgoing);
+        const gIn = getGainNode(incoming);
+
+        if (audioCtx && gOut && gIn) {
+          // Scheduling nativo sul thread Web Audio: zero scatti e funziona anche a schermo spento/tab in background
+          const now = audioCtx.currentTime;
+          gOut.gain.cancelScheduledValues(now);
+          gIn.gain.cancelScheduledValues(now);
+          gOut.gain.setValueCurveAtTime(EQUAL_POWER.fadeOut, now, durationSeconds);
+          gIn.gain.setValueCurveAtTime(EQUAL_POWER.fadeIn, now, durationSeconds);
+          fadeEndTimeoutId = setTimeout(finishCrossfade, durationMs + 40);
         } else {
-          // Crossfade completato: spegni il vecchio deck e inverti i ruoli
-          outgoing.pause();
-          outgoing.currentTime = 0;
-          outgoing.volume = 1; // reset per il futuro
-          incoming.volume = 1;
-
-          // Swap decks
-          const temp = activeDeck;
-          activeDeck = standbyDeck;
-          standbyDeck = temp;
-
-          isFading = false;
-          if (onComplete) onComplete();
+          // Fallback con setInterval (non viene bloccato come requestAnimationFrame in background)
+          const startTime = Date.now();
+          fadeIntervalId = setInterval(() => {
+            const progress = Math.min(1, (Date.now() - startTime) / durationMs);
+            setLevel(outgoing, Math.cos(progress * Math.PI * 0.5));
+            setLevel(incoming, Math.sin(progress * Math.PI * 0.5));
+            if (progress >= 1) {
+              finishCrossfade();
+            }
+          }, 50);
         }
-      }
+      };
 
-      requestAnimationFrame(stepFade);
+      const playPromise = incoming.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise.then(startRamp).catch(err => {
+          console.warn("Incoming deck play error:", err);
+          clearFadeTimers();
+          isFading = false;
+          setLevel(outgoing, 1);
+          nextTrackItem = null;
+          preloadNextTrack();
+        });
+      } else {
+        startRamp();
+      }
     }
 
-    function startFirstTrack() {
+    async function startFirstTrack() {
+      if (!playlistReady) {
+        await init();
+      }
       const item = pickNext();
       updateTrackUI(item);
       activeDeck.src = formatSrc(item.file);
-      activeDeck.volume = 1;
+      ensureAudioGraph();
+      setLevel(activeDeck, 1);
       activeDeck.play().then(() => {
         isPlaying = true;
         playBtn.textContent = "⏸";
         mainCard.classList.add('playing');
+        preloadNextTrack(); // Precarica subito il prossimo brano sullo standbyDeck
       }).catch(err => {
         console.warn("First play error:", err);
         setTimeout(startFirstTrack, 1000);
@@ -441,36 +623,35 @@
         if (deck === activeDeck && deck.duration && !isNaN(deck.duration)) {
           progressBar.style.width = ((deck.currentTime / deck.duration) * 100) + "%";
 
-          // Crossfade automatico 4 secondi prima della fine del brano!
           const timeLeft = deck.duration - deck.currentTime;
-          if (timeLeft <= CROSSFADE_TIME && !isFading && isPlaying) {
-            const nextItem = pickNext();
-            standbyDeck.src = formatSrc(nextItem.file);
-            updateTrackUI(nextItem);
-            executeCrossfade(CROSSFADE_TIME, () => {
-              progressBar.style.width = "0%";
-            });
+          // Precarica il brano successivo con largo anticipo se non è già pronto
+          if (timeLeft <= 20 && !nextTrackItem && !isFading && !isPreparingTransition) {
+            preloadNextTrack();
+          }
+
+          const triggerTime = getDesiredFadeDuration(currentTrackItem, nextTrackItem);
+          if (timeLeft <= triggerTime && !isFading && !isPreparingTransition && isPlaying) {
+            transitionToNext();
           }
         }
       });
 
       deck.addEventListener('ended', () => {
-        if (deck === activeDeck && !isFading) {
-          // Se la traccia finisce prima del crossfade, passa subito alla prossima
-          const nextItem = pickNext();
-          standbyDeck.src = formatSrc(nextItem.file);
-          updateTrackUI(nextItem);
-          executeCrossfade(1.5);
+        if (deck === activeDeck && !isFading && !isPreparingTransition && isPlaying) {
+          // Paracadute: se il brano termina prima del trigger (es. tab molto rallentata), passa subito senza pausa
+          transitionToNext(0.8);
         }
       });
 
       deck.addEventListener('error', (e) => {
         console.warn("Errore sul deck, passaggio rapido al brano successivo:", e);
-        if (deck === activeDeck) {
-          const nextItem = pickNext();
-          standbyDeck.src = formatSrc(nextItem.file);
-          updateTrackUI(nextItem);
-          executeCrossfade(1.0);
+        if (deck === activeDeck && isPlaying) {
+          nextTrackItem = pickNext();
+          transitionToNext(0.8);
+        } else if (deck === standbyDeck) {
+          // Se il file precaricato sullo standby ha un errore, scegline un altro silenziosamente
+          nextTrackItem = pickNext();
+          preloadNextTrack();
         }
       });
     }
@@ -484,17 +665,33 @@
         return;
       }
       if (isPlaying) {
-        activeDeck.pause();
-        if (isFading) standbyDeck.pause();
+        clearFadeTimers();
+        if (isFading) {
+          // Se mette in pausa durante un crossfade, completa lo swap sul brano nuovo
+          activeDeck.pause();
+          activeDeck.currentTime = 0;
+          setLevel(activeDeck, 1);
+          standbyDeck.pause();
+          setLevel(standbyDeck, 1);
+          const temp = activeDeck;
+          activeDeck = standbyDeck;
+          standbyDeck = temp;
+          isFading = false;
+        } else {
+          activeDeck.pause();
+        }
+        isPreparingTransition = false;
         isPlaying = false;
         playBtn.textContent = "▶";
         mainCard.classList.remove('playing');
       } else {
+        ensureAudioGraph();
+        setLevel(activeDeck, 1);
         activeDeck.play().then(() => {
-          if (isFading) standbyDeck.play();
           isPlaying = true;
           playBtn.textContent = "⏸";
           mainCard.classList.add('playing');
+          preloadNextTrack();
         }).catch(err => {
           console.warn("Resume error:", err);
           startFirstTrack();
@@ -507,13 +704,14 @@
         togglePlay();
         return;
       }
-      // Mix rapido in dissolvenza (1.2s) quando l'ascoltatore clicca "Successivo"
-      const nextItem = pickNext();
-      standbyDeck.src = formatSrc(nextItem.file);
-      updateTrackUI(nextItem);
-      executeCrossfade(1.2, () => {
-        progressBar.style.width = "0%";
-      });
+      if (isFading || isPreparingTransition) return;
+      transitionToNext();
+    }
+
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.setActionHandler('play', () => { if (!isPlaying) togglePlay(); });
+      navigator.mediaSession.setActionHandler('pause', () => { if (isPlaying) togglePlay(); });
+      navigator.mediaSession.setActionHandler('nexttrack', () => { nextTrack(); });
     }
 
     init();
