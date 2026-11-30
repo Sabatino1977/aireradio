@@ -1,94 +1,73 @@
 {
   "songs": [
     {
-      "file": "audio/Anger and Disappointment.mp3",
+      "file": "Anger and Disappointment.mp3",
       "title": "Anger And Disappointment"
     },
     {
-      "file": "audio/Baciami Come Prima.mp3",
+      "file": "Baciami Come Prima.mp3",
       "title": "Baciami Come Prima"
     },
     {
-      "file": "audio/Ciao Nonnina Mia.mp3",
+      "file": "Ciao Nonnina Mia.mp3",
       "title": "Ciao Nonnina Mia"
     },
     {
-      "file": "audio/Electric Pulse.mp3",
+      "file": "Electric Pulse.mp3",
       "title": "Electric Pulse"
     },
     {
-      "file": "audio/Extended Intro Cover.mp3",
+      "file": "Extended Intro Cover.mp3",
       "title": "Extended Intro Cover"
     },
     {
-      "file": "audio/Fuoco Dentro.mp3",
+      "file": "Fuoco Dentro.mp3",
       "title": "Fuoco Dentro"
     },
     {
-      "file": "audio/Il Futuro Inizia Qui.mp3",
+      "file": "Il Futuro Inizia Qui.mp3",
       "title": "Il Futuro Inizia Qui"
     },
     {
-      "file": "audio/Light the Night.mp3",
+      "file": "Light the Night.mp3",
       "title": "Light The Night"
     },
     {
-      "file": "audio/Midnight Frequency.mp3",
+      "file": "Midnight Frequency.mp3",
       "title": "Midnight Frequency"
     },
     {
-      "file": "audio/Neon Horizon.mp3",
+      "file": "Neon Horizon.mp3",
       "title": "Neon Horizon"
     },
     {
-      "file": "audio/Nothing to Be Done.mp3",
+      "file": "Nothing to Be Done.mp3",
       "title": "Nothing To Be Done"
     },
     {
-      "file": "audio/Ritmo Violento (Take 2).mp3",
+      "file": "Ritmo Violento (Take 2).mp3",
       "title": "Ritmo Violento (Take 2)"
     },
     {
-      "file": "audio/Solo un Brutto Sogno (Dramatic Pop-Rock).mp3",
-      "title": "Solo Un Brutto Sogno (Dramatic Pop Rock)"
+      "file": "Solo un Brutto Sogno (Dramatic Pop-Rock).mp3",
+      "title": "Solo Un Brutto Sogno"
     },
     {
-      "file": "audio/Ultimate Influence Dance.mp3",
+      "file": "Ultimate Influence Dance.mp3",
       "title": "Ultimate Influence Dance"
     },
     {
-      "file": "audio/Ultimate Influence Dance_1.mp3",
+      "file": "Ultimate Influence Dance_1.mp3",
       "title": "Ultimate Influence Dance 1"
     },
     {
-      "file": "audio/Un Attimo alla Volta (Luce e Ombra).mp3",
+      "file": "Un Attimo alla Volta (Luce e Ombra).mp3",
       "title": "Un Attimo Alla Volta (Luce E Ombra)"
     },
     {
-      "file": "audio/Un Attimo alla Volta (Paura e Sogno).mp3",
+      "file": "Un Attimo alla Volta (Paura e Sogno).mp3",
       "title": "Un Attimo Alla Volta (Paura E Sogno)"
     }
   ],
-  "jingles": [
-    {
-      "file": "audio/jingle uno.mp3",
-      "title": "Jingle Uno"
-    },
-    {
-      "file": "audio/jingle_cinque.mp3",
-      "title": "Jingle Cinque"
-    },
-    {
-      "file": "audio/jingle_due.mp3",
-      "title": "Jingle Due"
-    },
-    {
-      "file": "audio/jingle_quattro.mp3",
-      "title": "Jingle Quattro"
-    },
-    {
-      "file": "audio/jingle_tre.mp3",
-      "title": "Jingle Tre"
-    }
-  ]
+  "jingles": []
 }
