@@ -69,5 +69,26 @@
       "title": "Un Attimo Alla Volta (Paura E Sogno)"
     }
   ],
-  "jingles": []
+  "jingles": [
+    {
+      "file": "jingle uno.mp3",
+      "title": "Jingle Uno"
+    },
+    {
+      "file": "jingle_due.mp3",
+      "title": "Jingle Due"
+    },
+    {
+      "file": "jingle_tre.mp3",
+      "title": "Jingle Tre"
+    },
+    {
+      "file": "jingle_quattro.mp3",
+      "title": "Jingle Quattro"
+    },
+    {
+      "file": "jingle_cinque.mp3",
+      "title": "Jingle Cinque"
+    }
+  ]
 }
