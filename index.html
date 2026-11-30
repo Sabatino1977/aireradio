@@ -85,7 +85,7 @@
 
     function playNext(autoStart = true) {
       const item = pickNext();
-      audio.src = item.file;
+      audio.src = item.file.replace('audio/', '');
       trackType.textContent = item.isJingle ? "Station ID • AIre Radio" : "In onda ora";
       trackTitle.textContent = item.isJingle ? "AIre Radio Italia" : item.title;
       if ('mediaSession' in navigator) {
