@@ -4,55 +4,269 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AIre Radio Italia — La prima web radio 100% AI</title>
+  <link rel="icon" type="image/jpeg" href="logo.jpg">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-    body { background: radial-gradient(circle at top, #162238 0%, #090d16 100%); color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
-    .card { background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 24px; padding: 32px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
-    .badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(0, 146, 70, 0.2); border: 1px solid #009246; color: #4ade80; padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 20px; }
-    .dot { width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: pulse 1.5s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }
-    .tricolore { height: 4px; width: 90px; margin: 0 auto 16px; border-radius: 4px; background: linear-gradient(90deg, #009246 33.3%, #ffffff 33.3%, #ffffff 66.6%, #ce2b37 66.6%); }
-    h1 { font-size: 26px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.5px; }
-    .subtitle { color: #94a3b8; font-size: 14px; margin-bottom: 28px; }
-    .now-playing { background: rgba(0,0,0,0.35); border-radius: 16px; padding: 18px; margin-bottom: 24px; border: 1px solid rgba(255,255,255,0.06); }
-    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #38bdf8; margin-bottom: 6px; font-weight: 700; }
-    .track-title { font-size: 18px; font-weight: 600; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .progress-wrap { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; margin-top: 14px; overflow: hidden; }
-    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #009246, #38bdf8, #ce2b37); transition: width 0.25s linear; }
-    .controls { display: flex; align-items: center; justify-content: center; gap: 16px; }
-    button { border: none; cursor: pointer; transition: transform 0.15s ease, background 0.2s; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      background: radial-gradient(circle at top, #162238 0%, #090d16 100%);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 28px;
+      padding: 32px 24px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+      position: relative;
+      overflow: hidden;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 146, 70, 0.2);
+      border: 1px solid #009246;
+      color: #4ade80;
+      padding: 6px 14px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      background: #4ade80;
+      border-radius: 50%;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+    .logo-container {
+      position: relative;
+      width: 160px;
+      height: 160px;
+      margin: 0 auto 18px;
+    }
+    .station-logo {
+      width: 100%;
+      height: 100%;
+      border-radius: 24px;
+      object-fit: cover;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 12px 35px rgba(0, 146, 70, 0.25), 0 6px 20px rgba(0,0,0,0.5);
+      transition: transform 0.3s ease;
+    }
+    .playing .station-logo {
+      animation: gentle-glow 3s infinite alternate ease-in-out;
+    }
+    @keyframes gentle-glow {
+      0% { box-shadow: 0 12px 35px rgba(0, 146, 70, 0.3), 0 0 15px rgba(56, 189, 248, 0.2); }
+      100% { box-shadow: 0 16px 45px rgba(206, 43, 55, 0.35), 0 0 25px rgba(74, 222, 128, 0.3); }
+    }
+    .tricolore {
+      height: 4px;
+      width: 90px;
+      margin: 0 auto 14px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #009246 33.3%, #ffffff 33.3%, #ffffff 66.6%, #ce2b37 66.6%);
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      letter-spacing: -0.5px;
+    }
+    .subtitle {
+      color: #94a3b8;
+      font-size: 13px;
+      margin-bottom: 22px;
+    }
+    .dj-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #38bdf8;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 18px;
+    }
+    .now-playing {
+      background: rgba(0,0,0,0.38);
+      border-radius: 18px;
+      padding: 18px 20px;
+      margin-bottom: 22px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: #38bdf8;
+      margin-bottom: 6px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .track-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .progress-wrap {
+      width: 100%;
+      height: 6px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 99px;
+      margin-top: 14px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #009246, #38bdf8, #ce2b37);
+      transition: width 0.25s linear;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    button {
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s, box-shadow 0.2s;
+    }
     button:active { transform: scale(0.95); }
-    .btn-play { width: 68px; height: 68px; border-radius: 50%; background: #ffffff; color: #090d16; font-size: 24px; font-weight: bold; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 25px rgba(255,255,255,0.2); }
-    .btn-skip { padding: 12px 18px; border-radius: 14px; background: rgba(255,255,255,0.1); color: #fff; font-size: 14px; font-weight: 600; }
-    .btn-skip:hover { background: rgba(255,255,255,0.18); }
-    .footer { margin-top: 24px; font-size: 12px; color: #64748b; }
+    .btn-play {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #090d16;
+      font-size: 24px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 25px rgba(255,255,255,0.25);
+    }
+    .btn-play:hover {
+      box-shadow: 0 12px 30px rgba(255,255,255,0.4);
+      transform: scale(1.03);
+    }
+    .btn-skip {
+      padding: 12px 20px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-skip:hover {
+      background: rgba(255,255,255,0.18);
+    }
+    .equalizer {
+      display: inline-flex;
+      gap: 3px;
+      height: 12px;
+      align-items: flex-end;
+    }
+    .bar {
+      width: 3px;
+      background: #38bdf8;
+      border-radius: 2px;
+      height: 3px;
+    }
+    .playing .bar:nth-child(1) { animation: eq 0.8s infinite ease-in-out 0.1s; }
+    .playing .bar:nth-child(2) { animation: eq 0.6s infinite ease-in-out 0.2s; }
+    .playing .bar:nth-child(3) { animation: eq 0.9s infinite ease-in-out 0.3s; }
+    @keyframes eq {
+      0%, 100% { height: 3px; }
+      50% { height: 12px; }
+    }
+    .footer {
+      margin-top: 24px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .footer a {
+      color: #94a3b8;
+      text-decoration: none;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div class="card" id="mainCard">
     <div class="badge"><span class="dot"></span> ON AIR 24/7</div>
+    
+    <div class="logo-container">
+      <img src="logo.jpg" alt="AIre Radio Logo" class="station-logo" onerror="this.style.display='none'">
+    </div>
+
     <div class="tricolore"></div>
     <h1>AIre Radio Italia</h1>
-    <p class="subtitle">Musica 100% Intelligenza Artificiale • Senza interruzioni</p>
+    <p class="subtitle">La prima web radio 100% AI • Musica continua</p>
+
+    <div class="dj-pill">
+      <span>🎧 Auto-DJ Mixer: Crossfade Attivo (Zero Pause)</span>
+    </div>
 
     <div class="now-playing">
-      <div class="label" id="trackType">Pronta alla diretta</div>
+      <div class="label" id="trackType">
+        <span id="labelText">Pronta alla diretta</span>
+        <span class="equalizer">
+          <span class="bar"></span>
+          <span class="bar"></span>
+          <span class="bar"></span>
+        </span>
+      </div>
       <div class="track-title" id="trackTitle">Premi Play per ascoltare</div>
       <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
     </div>
 
     <div class="controls">
-      <button class="btn-play" id="playBtn" onclick="togglePlay()">▶</button>
-      <button class="btn-skip" onclick="nextTrack()">Brano successivo ⏭</button>
+      <button class="btn-play" id="playBtn" onclick="togglePlay()" title="Riproduci / Pausa">▶</button>
+      <button class="btn-skip" onclick="nextTrack()" title="Brano successivo">Mix Successivo ⏭</button>
     </div>
 
     <div class="footer">radioaire.ie • Musica originale generata con AI</div>
   </div>
 
-  <audio id="player" preload="auto"></audio>
+  <!-- Dual Audio Decks per Mixer / Crossfade senza interruzioni -->
+  <audio id="deckA" preload="auto"></audio>
+  <audio id="deckB" preload="auto"></audio>
 
   <script>
-    // Playlist di fallback incorporata: garantisce il funzionamento sia offline/locale sia online
+    // Playlist di fallback incorporata (funziona sia offline/locale sia online)
     const DEFAULT_SONGS = [
       { file: "Anger and Disappointment.mp3", title: "Anger And Disappointment" },
       { file: "Baciami Come Prima.mp3", title: "Baciami Come Prima" },
@@ -78,13 +292,23 @@
     let songQueue = [];
     let jingleIndex = 0;
     let songsPlayed = 0;
-    let isPlaying = false;
 
-    const audio = document.getElementById('player');
+    // --- MOTORE DUAL-DECK MIXER ---
+    const deckA = document.getElementById('deckA');
+    const deckB = document.getElementById('deckB');
+    let activeDeck = deckA;
+    let standbyDeck = deckB;
+
+    let isPlaying = false;
+    let isFading = false;
+    const CROSSFADE_TIME = 4.0; // 4 secondi di dissolvenza incrociata stile DJ mixer
+    let currentTrackItem = null;
+
     const playBtn = document.getElementById('playBtn');
     const trackTitle = document.getElementById('trackTitle');
-    const trackType = document.getElementById('trackType');
+    const labelText = document.getElementById('labelText');
     const progressBar = document.getElementById('progressBar');
+    const mainCard = document.getElementById('mainCard');
 
     function shuffle(arr) {
       return [...arr].sort(() => Math.random() - 0.5);
@@ -98,19 +322,17 @@
           if (Array.isArray(data.songs) && data.songs.length > 0) {
             songs = data.songs;
           }
-          // Filtra solo jingle validi se presenti e non vuoti
-          if (Array.isArray(data.jingles)) {
+          if (Array.isArray(data.jingles) && data.jingles.length > 0) {
             jingles = shuffle(data.jingles);
           }
         }
       } catch (e) {
-        console.warn("Utilizzo playlist incorporata di fallback:", e);
+        console.warn("Utilizzo playlist locale:", e);
       }
       songQueue = shuffle(songs);
     }
 
     function pickNext() {
-      // Se ci sono jingle validi, ogni 3 brani riproduci uno station ID
       if (jingles.length > 0 && songsPlayed > 0 && songsPlayed % 3 === 0) {
         const j = jingles[jingleIndex % jingles.length];
         jingleIndex++;
@@ -125,76 +347,174 @@
       return { ...song, isJingle: false };
     }
 
-    function playNext(autoStart = true) {
-      if (!songs || songs.length === 0) return;
-      const item = pickNext();
-      if (!item || !item.file) return;
+    function formatSrc(file) {
+      const clean = file.replace(/^audio\//, '');
+      return encodeURI(clean);
+    }
 
-      // Gestione percorsi: rimuove eventuale prefisso audio/ e codifica gli spazi
-      let cleanFile = item.file.replace(/^audio\//, '');
-      audio.src = encodeURI(cleanFile);
-
-      trackType.textContent = item.isJingle ? "Station ID • AIre Radio" : "In onda ora";
+    function updateTrackUI(item) {
+      currentTrackItem = item;
+      labelText.textContent = item.isJingle ? "Station ID • AIre Radio" : "In onda ora";
       trackTitle.textContent = item.isJingle ? "AIre Radio Italia" : item.title;
 
       if ('mediaSession' in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: item.isJingle ? "AIre Radio Italia" : item.title,
           artist: "AIre Radio Italia",
-          album: "La prima web radio AI italiana"
-        });
-      }
-
-      if (autoStart) {
-        audio.play().then(() => {
-          isPlaying = true;
-          playBtn.textContent = "⏸";
-        }).catch(err => {
-          console.warn("Errore riproduzione brano:", err);
-          // Se il brano non può essere riprodotto (es. file non trovato), passa subito al successivo
-          setTimeout(() => playNext(true), 1200);
+          album: "La prima web radio AI italiana",
+          artwork: [{ src: 'logo.jpg', sizes: '512x512', type: 'image/jpeg' }]
         });
       }
     }
 
+    // Esegue il crossfade da outgoingDeck a incomingDeck in modo continuo
+    function executeCrossfade(durationSeconds, onComplete) {
+      if (isFading) return;
+      isFading = true;
+
+      const outgoing = activeDeck;
+      const incoming = standbyDeck;
+      const startTime = performance.now();
+      const durationMs = durationSeconds * 1000;
+
+      incoming.volume = 0;
+      const playPromise = incoming.play();
+      if (playPromise) {
+        playPromise.catch(err => {
+          console.warn("Incoming deck play error:", err);
+          isFading = false;
+          outgoing.volume = 1;
+        });
+      }
+
+      function stepFade(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / durationMs);
+
+        // Curva Equal-Power DJ Crossfade per non perdere volume a metà transizione
+        const outVol = Math.cos(progress * 0.5 * Math.PI);
+        const inVol = Math.sin(progress * 0.5 * Math.PI);
+
+        outgoing.volume = Math.max(0, Math.min(1, outVol));
+        incoming.volume = Math.max(0, Math.min(1, inVol));
+
+        if (progress < 1) {
+          requestAnimationFrame(stepFade);
+        } else {
+          // Crossfade completato: spegni il vecchio deck e inverti i ruoli
+          outgoing.pause();
+          outgoing.currentTime = 0;
+          outgoing.volume = 1; // reset per il futuro
+          incoming.volume = 1;
+
+          // Swap decks
+          const temp = activeDeck;
+          activeDeck = standbyDeck;
+          standbyDeck = temp;
+
+          isFading = false;
+          if (onComplete) onComplete();
+        }
+      }
+
+      requestAnimationFrame(stepFade);
+    }
+
+    function startFirstTrack() {
+      const item = pickNext();
+      updateTrackUI(item);
+      activeDeck.src = formatSrc(item.file);
+      activeDeck.volume = 1;
+      activeDeck.play().then(() => {
+        isPlaying = true;
+        playBtn.textContent = "⏸";
+        mainCard.classList.add('playing');
+      }).catch(err => {
+        console.warn("First play error:", err);
+        setTimeout(startFirstTrack, 1000);
+      });
+    }
+
+    // Monitora il deck attivo per innescare la dissolvenza prima della fine del brano
+    function setupDeckEvents(deck) {
+      deck.addEventListener('timeupdate', () => {
+        if (deck === activeDeck && deck.duration && !isNaN(deck.duration)) {
+          progressBar.style.width = ((deck.currentTime / deck.duration) * 100) + "%";
+
+          // Crossfade automatico 4 secondi prima della fine del brano!
+          const timeLeft = deck.duration - deck.currentTime;
+          if (timeLeft <= CROSSFADE_TIME && !isFading && isPlaying) {
+            const nextItem = pickNext();
+            standbyDeck.src = formatSrc(nextItem.file);
+            updateTrackUI(nextItem);
+            executeCrossfade(CROSSFADE_TIME, () => {
+              progressBar.style.width = "0%";
+            });
+          }
+        }
+      });
+
+      deck.addEventListener('ended', () => {
+        if (deck === activeDeck && !isFading) {
+          // Se la traccia finisce prima del crossfade, passa subito alla prossima
+          const nextItem = pickNext();
+          standbyDeck.src = formatSrc(nextItem.file);
+          updateTrackUI(nextItem);
+          executeCrossfade(1.5);
+        }
+      });
+
+      deck.addEventListener('error', (e) => {
+        console.warn("Errore sul deck, passaggio rapido al brano successivo:", e);
+        if (deck === activeDeck) {
+          const nextItem = pickNext();
+          standbyDeck.src = formatSrc(nextItem.file);
+          updateTrackUI(nextItem);
+          executeCrossfade(1.0);
+        }
+      });
+    }
+
+    setupDeckEvents(deckA);
+    setupDeckEvents(deckB);
+
     function togglePlay() {
-      if (!audio.src) {
-        playNext(true);
+      if (!activeDeck.src && !standbyDeck.src) {
+        startFirstTrack();
         return;
       }
-      if (audio.paused) {
-        audio.play().then(() => {
-          isPlaying = true;
-          playBtn.textContent = "⏸";
-        }).catch(err => {
-          console.warn("Play error:", err);
-          playNext(true);
-        });
-      } else {
-        audio.pause();
+      if (isPlaying) {
+        activeDeck.pause();
+        if (isFading) standbyDeck.pause();
         isPlaying = false;
         playBtn.textContent = "▶";
+        mainCard.classList.remove('playing');
+      } else {
+        activeDeck.play().then(() => {
+          if (isFading) standbyDeck.play();
+          isPlaying = true;
+          playBtn.textContent = "⏸";
+          mainCard.classList.add('playing');
+        }).catch(err => {
+          console.warn("Resume error:", err);
+          startFirstTrack();
+        });
       }
     }
 
     function nextTrack() {
-      playNext(true);
-    }
-
-    // Auto-skip se un file è corrotto o non trovato: la radio non si ferma MAI
-    audio.addEventListener('error', (e) => {
-      console.warn("Audio error rilevato, salto al brano successivo...", e);
-      trackType.textContent = "Sincronizzazione stream...";
-      setTimeout(() => playNext(true), 1000);
-    });
-
-    audio.addEventListener('ended', () => playNext(true));
-
-    audio.addEventListener('timeupdate', () => {
-      if (audio.duration && !isNaN(audio.duration)) {
-        progressBar.style.width = ((audio.currentTime / audio.duration) * 100) + "%";
+      if (!isPlaying) {
+        togglePlay();
+        return;
       }
-    });
+      // Mix rapido in dissolvenza (1.2s) quando l'ascoltatore clicca "Successivo"
+      const nextItem = pickNext();
+      standbyDeck.src = formatSrc(nextItem.file);
+      updateTrackUI(nextItem);
+      executeCrossfade(1.2, () => {
+        progressBar.style.width = "0%";
+      });
+    }
 
     init();
   </script>
