@@ -52,7 +52,34 @@
   <audio id="player" preload="auto"></audio>
 
   <script>
-    let songs = [], jingles = [], songQueue = [], jingleIndex = 0, songsPlayed = 0;
+    // Playlist di fallback incorporata: garantisce il funzionamento sia offline/locale sia online
+    const DEFAULT_SONGS = [
+      { file: "Anger and Disappointment.mp3", title: "Anger And Disappointment" },
+      { file: "Baciami Come Prima.mp3", title: "Baciami Come Prima" },
+      { file: "Ciao Nonnina Mia.mp3", title: "Ciao Nonnina Mia" },
+      { file: "Electric Pulse.mp3", title: "Electric Pulse" },
+      { file: "Extended Intro Cover.mp3", title: "Extended Intro Cover" },
+      { file: "Fuoco Dentro.mp3", title: "Fuoco Dentro" },
+      { file: "Il Futuro Inizia Qui.mp3", title: "Il Futuro Inizia Qui" },
+      { file: "Light the Night.mp3", title: "Light The Night" },
+      { file: "Midnight Frequency.mp3", title: "Midnight Frequency" },
+      { file: "Neon Horizon.mp3", title: "Neon Horizon" },
+      { file: "Nothing to Be Done.mp3", title: "Nothing To Be Done" },
+      { file: "Ritmo Violento (Take 2).mp3", title: "Ritmo Violento (Take 2)" },
+      { file: "Solo un Brutto Sogno (Dramatic Pop-Rock).mp3", title: "Solo Un Brutto Sogno" },
+      { file: "Ultimate Influence Dance.mp3", title: "Ultimate Influence Dance" },
+      { file: "Ultimate Influence Dance_1.mp3", title: "Ultimate Influence Dance 1" },
+      { file: "Un Attimo alla Volta (Luce e Ombra).mp3", title: "Un Attimo Alla Volta (Luce E Ombra)" },
+      { file: "Un Attimo alla Volta (Paura e Sogno).mp3", title: "Un Attimo Alla Volta (Paura E Sogno)" }
+    ];
+
+    let songs = [...DEFAULT_SONGS];
+    let jingles = [];
+    let songQueue = [];
+    let jingleIndex = 0;
+    let songsPlayed = 0;
+    let isPlaying = false;
+
     const audio = document.getElementById('player');
     const playBtn = document.getElementById('playBtn');
     const trackTitle = document.getElementById('trackTitle');
@@ -64,30 +91,52 @@
     }
 
     async function init() {
-      const res = await fetch('playlist.json');
-      const data = await res.json();
-      songs = data.songs;
-      jingles = shuffle(data.jingles);
+      try {
+        const res = await fetch('playlist.json');
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.songs) && data.songs.length > 0) {
+            songs = data.songs;
+          }
+          // Filtra solo jingle validi se presenti e non vuoti
+          if (Array.isArray(data.jingles)) {
+            jingles = shuffle(data.jingles);
+          }
+        }
+      } catch (e) {
+        console.warn("Utilizzo playlist incorporata di fallback:", e);
+      }
       songQueue = shuffle(songs);
     }
 
     function pickNext() {
+      // Se ci sono jingle validi, ogni 3 brani riproduci uno station ID
       if (jingles.length > 0 && songsPlayed > 0 && songsPlayed % 3 === 0) {
         const j = jingles[jingleIndex % jingles.length];
         jingleIndex++;
         songsPlayed = 0;
         return { ...j, isJingle: true };
       }
-      if (songQueue.length === 0) songQueue = shuffle(songs);
+      if (songQueue.length === 0) {
+        songQueue = shuffle(songs);
+      }
       songsPlayed++;
-      return { ...songQueue.pop(), isJingle: false };
+      const song = songQueue.pop() || songs[0];
+      return { ...song, isJingle: false };
     }
 
     function playNext(autoStart = true) {
+      if (!songs || songs.length === 0) return;
       const item = pickNext();
-      audio.src = item.file.replace('audio/', '');
+      if (!item || !item.file) return;
+
+      // Gestione percorsi: rimuove eventuale prefisso audio/ e codifica gli spazi
+      let cleanFile = item.file.replace(/^audio\//, '');
+      audio.src = encodeURI(cleanFile);
+
       trackType.textContent = item.isJingle ? "Station ID • AIre Radio" : "In onda ora";
       trackTitle.textContent = item.isJingle ? "AIre Radio Italia" : item.title;
+
       if ('mediaSession' in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: item.isJingle ? "AIre Radio Italia" : item.title,
@@ -95,9 +144,16 @@
           album: "La prima web radio AI italiana"
         });
       }
+
       if (autoStart) {
-        audio.play();
-        playBtn.textContent = "⏸";
+        audio.play().then(() => {
+          isPlaying = true;
+          playBtn.textContent = "⏸";
+        }).catch(err => {
+          console.warn("Errore riproduzione brano:", err);
+          // Se il brano non può essere riprodotto (es. file non trovato), passa subito al successivo
+          setTimeout(() => playNext(true), 1200);
+        });
       }
     }
 
@@ -107,10 +163,16 @@
         return;
       }
       if (audio.paused) {
-        audio.play();
-        playBtn.textContent = "⏸";
+        audio.play().then(() => {
+          isPlaying = true;
+          playBtn.textContent = "⏸";
+        }).catch(err => {
+          console.warn("Play error:", err);
+          playNext(true);
+        });
       } else {
         audio.pause();
+        isPlaying = false;
         playBtn.textContent = "▶";
       }
     }
@@ -119,9 +181,17 @@
       playNext(true);
     }
 
+    // Auto-skip se un file è corrotto o non trovato: la radio non si ferma MAI
+    audio.addEventListener('error', (e) => {
+      console.warn("Audio error rilevato, salto al brano successivo...", e);
+      trackType.textContent = "Sincronizzazione stream...";
+      setTimeout(() => playNext(true), 1000);
+    });
+
     audio.addEventListener('ended', () => playNext(true));
+
     audio.addEventListener('timeupdate', () => {
-      if (audio.duration) {
+      if (audio.duration && !isNaN(audio.duration)) {
         progressBar.style.width = ((audio.currentTime / audio.duration) * 100) + "%";
       }
     });
