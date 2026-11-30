@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AIre Radio Italia — La prima web radio 100% AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: radial-gradient(circle at top, #162238 0%, #090d16 100%); color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+    .card { background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 24px; padding: 32px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+    .badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(0, 146, 70, 0.2); border: 1px solid #009246; color: #4ade80; padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 20px; }
+    .dot { width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }
+    .tricolore { height: 4px; width: 90px; margin: 0 auto 16px; border-radius: 4px; background: linear-gradient(90deg, #009246 33.3%, #ffffff 33.3%, #ffffff 66.6%, #ce2b37 66.6%); }
+    h1 { font-size: 26px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.5px; }
+    .subtitle { color: #94a3b8; font-size: 14px; margin-bottom: 28px; }
+    .now-playing { background: rgba(0,0,0,0.35); border-radius: 16px; padding: 18px; margin-bottom: 24px; border: 1px solid rgba(255,255,255,0.06); }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #38bdf8; margin-bottom: 6px; font-weight: 700; }
+    .track-title { font-size: 18px; font-weight: 600; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .progress-wrap { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; margin-top: 14px; overflow: hidden; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #009246, #38bdf8, #ce2b37); transition: width 0.25s linear; }
+    .controls { display: flex; align-items: center; justify-content: center; gap: 16px; }
+    button { border: none; cursor: pointer; transition: transform 0.15s ease, background 0.2s; }
+    button:active { transform: scale(0.95); }
+    .btn-play { width: 68px; height: 68px; border-radius: 50%; background: #ffffff; color: #090d16; font-size: 24px; font-weight: bold; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 25px rgba(255,255,255,0.2); }
+    .btn-skip { padding: 12px 18px; border-radius: 14px; background: rgba(255,255,255,0.1); color: #fff; font-size: 14px; font-weight: 600; }
+    .btn-skip:hover { background: rgba(255,255,255,0.18); }
+    .footer { margin-top: 24px; font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge"><span class="dot"></span> ON AIR 24/7</div>
+    <div class="tricolore"></div>
+    <h1>AIre Radio Italia</h1>
+    <p class="subtitle">Musica 100% Intelligenza Artificiale • Senza interruzioni</p>
+
+    <div class="now-playing">
+      <div class="label" id="trackType">Pronta alla diretta</div>
+      <div class="track-title" id="trackTitle">Premi Play per ascoltare</div>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-play" id="playBtn" onclick="togglePlay()">▶</button>
+      <button class="btn-skip" onclick="nextTrack()">Brano successivo ⏭</button>
+    </div>
+
+    <div class="footer">radioaire.ie • Musica originale generata con AI</div>
+  </div>
+
+  <audio id="player" preload="auto"></audio>
+
+  <script>
+    let songs = [], jingles = [], songQueue = [], jingleIndex = 0, songsPlayed = 0;
+    const audio = document.getElementById('player');
+    const playBtn = document.getElementById('playBtn');
+    const trackTitle = document.getElementById('trackTitle');
+    const trackType = document.getElementById('trackType');
+    const progressBar = document.getElementById('progressBar');
+
+    function shuffle(arr) {
+      return [...arr].sort(() => Math.random() - 0.5);
+    }
+
+    async function init() {
+      const res = await fetch('playlist.json');
+      const data = await res.json();
+      songs = data.songs;
+      jingles = shuffle(data.jingles);
+      songQueue = shuffle(songs);
+    }
+
+    function pickNext() {
+      if (jingles.length > 0 && songsPlayed > 0 && songsPlayed % 3 === 0) {
+        const j = jingles[jingleIndex % jingles.length];
+        jingleIndex++;
+        songsPlayed = 0;
+        return { ...j, isJingle: true };
+      }
+      if (songQueue.length === 0) songQueue = shuffle(songs);
+      songsPlayed++;
+      return { ...songQueue.pop(), isJingle: false };
+    }
+
+    function playNext(autoStart = true) {
+      const item = pickNext();
+      audio.src = item.file;
+      trackType.textContent = item.isJingle ? "Station ID • AIre Radio" : "In onda ora";
+      trackTitle.textContent = item.isJingle ? "AIre Radio Italia" : item.title;
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: item.isJingle ? "AIre Radio Italia" : item.title,
+          artist: "AIre Radio Italia",
+          album: "La prima web radio AI italiana"
+        });
+      }
+      if (autoStart) {
+        audio.play();
+        playBtn.textContent = "⏸";
+      }
+    }
+
+    function togglePlay() {
+      if (!audio.src) {
+        playNext(true);
+        return;
+      }
+      if (audio.paused) {
+        audio.play();
+        playBtn.textContent = "⏸";
+      } else {
+        audio.pause();
+        playBtn.textContent = "▶";
+      }
+    }
+
+    function nextTrack() {
+      playNext(true);
+    }
+
+    audio.addEventListener('ended', () => playNext(true));
+    audio.addEventListener('timeupdate', () => {
+      if (audio.duration) {
+        progressBar.style.width = ((audio.currentTime / audio.duration) * 100) + "%";
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
